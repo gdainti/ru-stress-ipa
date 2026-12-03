@@ -74,6 +74,47 @@ const VOICE: Record<string, string> = Object.fromEntries(
 	Object.entries(DEVOICE).map(([voiced, voiceless]) => [voiceless, voiced])
 );
 
+/** Words in -ого that keep their г: много, дорого */
+const HARD_OGO = /^(не)?(много|строго|дорого|полого|убого|отлого)$/;
+
+/** A word's letters as they are said where the spelling differs; `letters` and the result line up with `at` */
+function spoken(letters: string[]): { ch: string; at: number }[] {
+	const out = letters.map((ch, at) => ({ ch, at }));
+	const word = letters.join('');
+	// -ого, -его: большо́го is said with a в
+	if (/[ое]го(ся)?$/.test(word) && !HARD_OGO.test(word)) out[word.lastIndexOf('го')].ch = 'в';
+	const drop = new Set<number>();
+	// Letters not said: со́лнце, по́здно, че́стный, сча́стли́вый, се́рдце, чу́вство
+	for (const [re, skip] of [
+		[/лнц/g, 0],
+		[/здн/g, 1],
+		[/стн/g, 1],
+		[/стл/g, 1],
+		[/рдц/g, 1],
+		[/вств(?=[оуи])/g, 0]
+	] as const) {
+		for (const m of word.matchAll(re)) {
+			if (m[0] === 'вств' && !/(чу|здра)$/.test(word.slice(0, m.index))) continue;
+			drop.add(m.index + skip);
+		}
+	}
+	// -ться, -тся: учи́ться is said учи́цца
+	const ending = word.match(/ть?ся$/);
+	if (ending) {
+		const from = ending.index!;
+		out[from].ch = 'ц';
+		for (let i = from + 1; i < letters.length - 1; i++) drop.add(i);
+		out[letters.length - 1].ch = 'а';
+	}
+	// сч, зч at the start of a root: сча́стье, расска́зчик
+	for (const m of word.matchAll(/[сз]ч/g)) {
+		drop.add(m.index);
+		out[m.index + 1].ch = 'щ';
+	}
+	if (/^что/.test(word)) out[0].ch = 'ш';
+	return out.filter((l) => !drop.has(l.at));
+}
+
 interface Segment {
 	vowel: boolean;
 	ipa: string;
@@ -101,11 +142,12 @@ export function stressIpa(word: string): string | null {
 		return null;
 
 	const segments: Segment[] = [];
-	letters.forEach((ch, i) => {
-		const prev = letters[i - 1] ?? '';
-		const next = letters[i + 1] ?? '';
+	const said = spoken(letters);
+	said.forEach(({ ch, at }, i) => {
+		const prev = said[i - 1]?.ch ?? '';
+		const next = said[i + 1]?.ch ?? '';
 		if (VOWELS.includes(ch)) {
-			const stressed = i === stress;
+			const stressed = at === stress;
 			const iotated =
 				(IOTATED.includes(ch) &&
 					(prev === '' || VOWELS.includes(prev) || prev === 'ь' || prev === 'ъ')) ||
@@ -113,7 +155,7 @@ export function stressIpa(word: string): string | null {
 			let ipa = (stressed ? STRESSED : UNSTRESSED)[ch];
 			if (HARD.includes(prev) && (ch === 'и' || (ch === 'е' && !stressed))) ipa = 'ɨ';
 			// A last unstressed я is said as а: ня́ня, not ня́ни
-			if (ch === 'я' && !stressed && i === letters.length - 1) ipa = 'a';
+			if (ch === 'я' && !stressed && i === said.length - 1) ipa = 'a';
 			segments.push({ vowel: true, ipa: (iotated ? 'j' : '') + ipa, stressed });
 		} else if (ch in CONSONANTS) {
 			const soft =

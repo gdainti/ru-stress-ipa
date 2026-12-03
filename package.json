@@ -2,9 +2,9 @@
 	"name": "ru-stress-ipa",
 	"private": true,
 	"type": "module",
-	"description": "Russian stress marks (ноги́) to syllable-dotted IPA, so Azure TTS reads homographs right",
+	"description": "Russian stress marks (ноги́) to syllable-dotted IPA, and question intonation, so Azure TTS reads Russian right",
 	"scripts": {
-		"test": "node --test ru-ipa.test.ts",
+		"test": "node --test",
 		"say": "node --env-file=.env say.ts"
 	},
 	"engines": {

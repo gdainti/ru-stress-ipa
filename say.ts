@@ -2,10 +2,12 @@
 //
 //   node --env-file=.env say.ts "У него нет ноги́." out.mp3
 //
-// Mark the stressed vowel of a word the voice could read wrong with U+0301 (ноги́). Needs
+// Mark the stressed vowel of a word the voice could read wrong with U+0301 (ноги́), and the
+// word a yes/no question rises on with brackets, its stressed vowel a capital (Столик [свобОден]?). Needs
 // AZURE_SPEECH_KEY and AZURE_SPEECH_REGION (see .env.example); --ssml prints what is sent instead.
 import { writeFileSync } from 'node:fs';
 import { russianSsml } from './ru-ipa.ts';
+import { questionSsml } from './ru-question.ts';
 
 const VOICE = 'ru-RU-DmitryNeural';
 const args = process.argv.slice(2);
@@ -14,9 +16,12 @@ if (!text) {
 	console.error('usage: node --env-file=.env say.ts "<phrase>" [out.mp3] [--ssml]');
 	process.exit(1);
 }
+// The phrase without the question's brackets and capital
+const plain = text.replace(/\[([^[\]]*)\]/g, (_, word: string) => word.toLowerCase());
+const words = questionSsml(plain, text) ?? russianSsml(plain);
 const ssml =
 	`<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="ru-RU">` +
-	`<voice name="${VOICE}">${russianSsml(text)}</voice></speak>`;
+	`<voice name="${VOICE}">${words}</voice></speak>`;
 if (args.includes('--ssml')) {
 	console.log(ssml);
 	process.exit(0);

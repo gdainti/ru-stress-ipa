@@ -62,6 +62,19 @@ describe('stressIpa', () => {
 	});
 });
 
+describe('spellings not said as written', () => {
+	for (const [word, ipa] of [
+		['большо́го', 'balʲ.ˈʂo.va'],
+		['мно́го', 'ˈmno.ɡa'],
+		['учи́ться', 'ʊ.ˈt͡ɕi.t͡sa'],
+		['со́лнце', 'ˈson.t͡sɨ'],
+		['сча́стье', 'ˈɕːas.tʲjɪ'],
+		['что́бы', 'ˈʂto.bɨ']
+	]) {
+		it(`${word} -> ${ipa}`, () => assert.equal(stressIpa(word), ipa));
+	}
+});
+
 describe('russianSsml', () => {
 	it('spells only the marked words in IPA', () => {
 		assert.equal(russianSsml('Он стои́т у окна́.'), 
